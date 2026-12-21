@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git Field Editor</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1d2330; --muted: #667085; --line: #e3e6eb;
+    --accent: #2f6fed; --accent-ink: #fff; --ok: #12805c; --warn: #b54708; --err: #c4320a;
+    --radius: 10px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--ink); color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  header .repo { font-family: var(--mono); font-size: 13px; opacity: .75; }
+  main { max-width: 1100px; margin: 24px auto; padding: 0 20px; display: grid; grid-template-columns: 320px 1fr; gap: 20px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; }
+  .panel + .panel { margin-top: 20px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
+  label .hint { font-weight: 400; color: var(--muted); }
+  input, textarea, select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; font: inherit; background: #fff; color: var(--ink); }
+  input:focus, textarea:focus, select:focus { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); border-color: var(--accent); }
+  textarea { min-height: 90px; resize: vertical; }
+  input[type=checkbox] { width: auto; transform: scale(1.2); }
+  input[type=color] { height: 38px; padding: 3px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  button { font: inherit; font-weight: 600; padding: 8px 14px; border-radius: 7px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
+  button:hover { background: #f0f2f5; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.primary:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.icon { padding: 4px 9px; font-size: 13px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .status { margin-top: 14px; font-size: 13px; padding: 8px 10px; border-radius: 7px; background: #f0f2f5; display: none; word-break: break-word; }
+  .status.show { display: block; }
+  .status.ok { background: #e7f6ef; color: var(--ok); }
+  .status.err { background: #fdeceb; color: var(--err); }
+  .status.warn { background: #fff4e5; color: var(--warn); }
+  .field { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .field-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .field-head label { margin: 0 0 6px; }
+  .field-key { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .field.changed { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+  .empty { color: var(--muted); text-align: center; padding: 30px 10px; }
+  .meta { font-size: 13px; color: var(--muted); }
+  .meta code, .history code { font-family: var(--mono); font-size: 12px; }
+  .history { list-style: none; padding: 0; margin: 0; font-size: 13px; }
+  .history li { padding: 8px 0; border-top: 1px solid var(--line); }
+  .history li:first-child { border-top: 0; }
+  .history .msg { font-weight: 600; }
+  .history a { color: var(--accent); text-decoration: none; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); }
+  pre { background: #0f1420; color: #d6e2ff; padding: 12px; border-radius: 8px; overflow: auto; font: 12px/1.5 var(--mono); max-height: 320px; }
+  .add-field { border-top: 1px dashed var(--line); margin-top: 18px; padding-top: 6px; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; background: #eef3ff; color: var(--accent); font-weight: 600; margin-left: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Git Field Editor</h1>
+  <span class="repo" id="repoLabel"></span>
+</header>
+
+<main>
+  <aside>
+    <section class="panel">
+      <h2>Repository</h2>
+      <label for="owner">Owner</label>
+      <input id="owner" value="robinsolanki7001">
+      <label for="repo">Repository</label>
+      <input id="repo" value="PP">
+      <div class="row">
+        <div><label for="branch">Branch</label><input id="branch" value="main"></div>
+        <div><label for="path">Data file</label><input id="path" value="data/content.json"></div>
+      </div>
+      <label for="token">GitHub token <span class="hint">(only needed to save)</span></label>
+      <input id="token" type="password" placeholder="github_pat_… or ghp_…" autocomplete="off">
+      <label class="row" style="font-weight:400;gap:6px;justify-content:flex-start">
+        <input type="checkbox" id="remember" style="flex:0"> <span style="flex:0 1 auto">Remember token in this tab only</span>
+      </label>
+      <div class="actions">
+        <button class="primary" id="loadBtn">Load fields</button>
+      </div>
+      <div class="status" id="connStatus"></div>
+    </section>
+
+    <section class="panel">
+      <h2>History</h2>
+      <ul class="history" id="history"><li class="meta">Load the file to see its commits.</li></ul>
+    </section>
+  </aside>
+
+  <section>
+    <div class="panel">
+      <h2>Fields <span class="badge" id="dirtyBadge" hidden>unsaved</span></h2>
+      <div class="meta" id="fileMeta">No file loaded.</div>
+      <form id="fieldsForm" autocomplete="off"></form>
+
+      <div class="add-field">
+        <label>Add a field</label>
+        <div class="row">
+          <input id="newKey" placeholder="key, e.g. phone">
+          <input id="newLabel" placeholder="Label">
+          <select id="newType">
+            <option>text</option><option>textarea</option><option>number</option>
+            <option>email</option><option>url</option><option>date</option>
+            <option>color</option><option>boolean</option><option>select</option>
+          </select>
+          <button type="button" id="addBtn" style="flex:0">Add</button>
+        </div>
+        <input id="newOptions" placeholder="Options for select, comma-separated" style="margin-top:8px" hidden>
+      </div>
+
+      <label for="commitMsg">Commit message</label>
+      <input id="commitMsg" placeholder="Update content via Git Field Editor">
+      <div class="actions">
+        <button class="primary" id="saveBtn" disabled>Commit changes</button>
+        <button id="resetBtn" disabled>Discard changes</button>
+      </div>
+      <div class="status" id="saveStatus"></div>
+
+      <details>
+        <summary>JSON preview</summary>
+        <pre id="preview">{}</pre>
+      </details>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const API = "https://api.github.com";
+  const TYPES = ["text","textarea","number","email","url","date","color","boolean","select"];
+
+  let doc = null;        // { title?, fields: [{key,label,type,value,options?}] }
+  let original = null;   // JSON string of last loaded/saved doc
+  let sha = null;        // blob sha of the file on the branch (null = new file)
+
+  // ---------- helpers ----------
+  const cfg = () => ({
+    owner: $("owner").value.trim(), repo: $("repo").value.trim(),
+    branch: $("branch").value.trim() || "main", path: $("path").value.trim().replace(/^\/+/, ""),
+    token: $("token").value.trim()
+  });
+  const encPath = p => p.split("/").map(encodeURIComponent).join("/");
+  const b64encode = str => { const bytes = new TextEncoder().encode(str); let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
+  const b64decode = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), c => c.charCodeAt(0)));
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  function status(el, msg, kind = "") {
+    const s = $(el); s.className = "status show " + kind; s.innerHTML = msg;
+  }
+  function clearStatus(el) { $(el).className = "status"; }
+
+  async function gh(url, opts = {}) {
+    const { token } = cfg();
+    const headers = { "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opts.headers || {}) };
+    if (token) headers.Authorization = "Bearer " + token;
+    const res = await fetch(API + url, { ...opts, headers, cache: "no-store" });
+    const body = res.status === 204 ? null : await res.json().catch(() => null);
+    if (!res.ok) { const e = new Error(body?.message || res.statusText); e.status = res.status; throw e; }
+    return body;
+  }
+
+  function sampleDoc() {
+    return {
+      title: "Site content",
+      fields: [
+        { key: "siteName", label: "Site name", type: "text", value: "My Site" },
+        { key: "tagline", label: "Tagline", type: "text", value: "Edited with git" },
+        { key: "about", label: "About", type: "textarea", value: "" },
+        { key: "published", label: "Published", type: "boolean", value: false }
+      ]
+    };
+  }
+
+  function normalize(json) {
+    // Accept either {fields:[...]} or a flat object {key: value}
+    if (Array.isArray(json?.fields)) return json;
+    if (json && typeof json === "object") {
+      return { fields: Object.entries(json).map(([k, v]) => ({
+        key: k, label: k, value: v,
+        type: typeof v === "boolean" ? "boolean" : typeof v === "number" ? "number" : (String(v).length > 80 ? "textarea" : "text")
+      })) };
+    }
+    throw new Error("File is not a JSON object.");
+  }
+
+  const serialize = () => JSON.stringify(doc, null, 2) + "\n";
+
+  // ---------- render ----------
+  function render() {
+    const form = $("fieldsForm");
+    form.innerHTML = "";
+    if (!doc || !doc.fields.length) {
+      form.innerHTML = `<div class="empty">${doc ? "No fields yet. Add one below." : "Load a file to start editing."}</div>`;
+      refresh(); return;
+    }
+    const orig = original ? JSON.parse(original).fields || [] : [];
+    doc.fields.forEach((f, i) => {
+      const id = "f_" + i;
+      const wrap = document.createElement("div");
+      wrap.className = "field";
+      const before = orig.find(o => o.key === f.key);
+      if (!before || JSON.stringify(before.value) !== JSON.stringify(f.value)) wrap.classList.add("changed");
+
+      let input;
+      const t = TYPES.includes(f.type) ? f.type : "text";
+      if (t === "textarea") input = `<textarea id="${id}">${esc(f.value)}</textarea>`;
+      else if (t === "boolean") input = `<label class="row" style="font-weight:400;justify-content:flex-start;gap:8px;margin:0"><input type="checkbox" id="${id}" style="flex:0" ${f.value ? "checked" : ""}><span>${f.value ? "Yes" : "No"}</span></label>`;
+      else if (t === "select") input = `<select id="${id}">${(f.options || []).map(o => `<option ${o === f.value ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+      else input = `<input id="${id}" type="${t}" value="${esc(f.value)}">`;
+
+      wrap.innerHTML = `
+        <div class="field-head">
+          <label for="${id}">${esc(f.label || f.key)}</label>
+          <span><span class="field-key">${esc(f.key)} · ${t}</span>
+          <button type="button" class="icon" data-up="${i}" title="Move up">↑</button>
+          <button type="button" class="icon" data-del="${i}" title="Remove field">✕</button></span>
+        </div>${input}`;
+      form.appendChild(wrap);
+
+      const el = wrap.querySelector("#" + id);
+      el.addEventListener("input", () => {
+        f.value = t === "boolean" ? el.checked : t === "number" ? (el.value === "" ? null : Number(el.value)) : el.value;
+        if (t === "boolean") el.nextElementSibling.textContent = el.checked ? "Yes" : "No";
+        wrap.classList.toggle("changed", !before || JSON.stringify(before.value) !== JSON.stringify(f.value));
+        refresh();
+      });
+    });
+    refresh();
+  }
+
+  function refresh() {
+    const dirty = !!doc && serialize() !== original;
+    $("dirtyBadge").hidden = !dirty;
+    $("saveBtn").disabled = !doc || !dirty;
+    $("resetBtn").disabled = !doc || !dirty;
+    $("preview").textContent = doc ? serialize() : "{}";
+    const c = cfg();
+    $("repoLabel").textContent = `${c.owner}/${c.repo} @ ${c.branch}`;
+  }
+
+  // ---------- load / history ----------
+  async function load(ref) {
+    const c = cfg();
+    clearStatus("saveStatus");
+    status("connStatus", "Loading…");
+    try {
+      const file = await gh(`/repos/${c.owner}/${c.repo}/contents/${encPath(c.path)}?ref=${encodeURIComponent(ref || c.branch)}`);
+      const loaded = normalize(JSON.parse(b64decode(file.content)));
+      if (ref) {
+        // Restoring an old version: keep the current branch sha so the save is a normal new commit
+        doc = loaded;
+        status("connStatus", `Loaded version <code>${ref.slice(0,7)}</code>. Commit to restore it.`, "warn");
+      } else {
+        doc = loaded; sha = file.sha; original = serialize();
+        $("fileMeta").innerHTML = `<code>${esc(c.path)}</code> · blob <code>${sha.slice(0,7)}</code> · <a href="${file.html_url}" target="_blank" rel="noopener">view on GitHub</a>`;
+        status("connStatus", `Loaded ${doc.fields.length} field(s).`, "ok");
+      }
+      render(); loadHistory();
+    } catch (e) {
+      if (e.status === 404 && !ref) {
+        doc = sampleDoc(); sha = null; original = "";
+        $("fileMeta").innerHTML = `<code>${esc(c.path)}</code> does not exist yet. Commit to create it.`;
+        status("connStatus", "File not found — started with sample fields.", "warn");
+        render(); loadHistory();
+      } else {
+        status("connStatus", "Could not load: " + esc(e.message) + (e.status === 403 ? " (rate limit? add a token)" : ""), "err");
+      }
+    }
+  }
+
+  async function loadHistory() {
+    const c = cfg();
+    const ul = $("history");
+    try {
+      const commits = await gh(`/repos/${c.owner}/${c.repo}/commits?path=${encodeURIComponent(c.path)}&sha=${encodeURIComponent(c.branch)}&per_page=8`);
+      if (!commits.length) { ul.innerHTML = `<li class="meta">No commits for this file yet.</li>`; return; }
+      ul.innerHTML = commits.map((cm, i) => `
+        <li>
+          <div class="msg">${esc(cm.commit.message.split("\n")[0])}</div>
+          <div class="meta">${esc(cm.commit.author?.name || "")} · ${new Date(cm.commit.author?.date).toLocaleString()}</div>
+          <div><a href="${cm.html_url}" target="_blank" rel="noopener"><code>${cm.sha.slice(0,7)}</code></a>
+          ${i ? ` · <a href="#" data-restore="${cm.sha}">load this version</a>` : " · current"}</div>
+        </li>`).join("");
+    } catch (e) {
+      ul.innerHTML = `<li class="meta">History unavailable: ${esc(e.message)}</li>`;
+    }
+  }
+
+  // ---------- save ----------
+  async function save() {
+    const c = cfg();
+    if (!c.token) { status("saveStatus", "Add a GitHub token with <b>Contents: read and write</b> access to this repo to commit.", "err"); return; }
+    $("saveBtn").disabled = true;
+    status("saveStatus", "Committing…");
+    const message = $("commitMsg").value.trim() || `Update ${c.path} via Git Field Editor`;
+    try {
+      const res = await gh(`/repos/${c.owner}/${c.repo}/contents/${encPath(c.path)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, content: b64encode(serialize()), branch: c.branch, ...(sha ? { sha } : {}) })
+      });
+      sha = res.content.sha; original = serialize();
+      $("commitMsg").value = "";
+      $("fileMeta").innerHTML = `<code>${esc(c.path)}</code> · blob <code>${sha.slice(0,7)}</code> · <a href="${res.content.html_url}" target="_blank" rel="noopener">view on GitHub</a>`;
+      status("saveStatus", `Committed <a href="${res.commit.html_url}" target="_blank" rel="noopener"><code>${res.commit.sha.slice(0,7)}</code></a> to ${esc(c.branch)}.`, "ok");
+      render(); loadHistory();
+    } catch (e) {
+      const hint = e.status === 409 || e.status === 422 ? " The file changed on GitHub since you loaded it — reload and re-apply your edits."
+                 : e.status === 401 ? " Token is invalid or expired."
+                 : e.status === 403 || e.status === 404 ? " Token lacks write access to this repo." : "";
+      status("saveStatus", "Commit failed: " + esc(e.message) + hint, "err");
+      refresh();
+    }
+  }
+
+  // ---------- events ----------
+  $("loadBtn").onclick = () => {
+    if (doc && serialize() !== original && !confirm("Discard unsaved changes and reload?")) return;
+    load();
+  };
+  $("saveBtn").onclick = save;
+  $("resetBtn").onclick = () => { doc = original ? JSON.parse(original) : sampleDoc(); render(); clearStatus("saveStatus"); };
+
+  $("fieldsForm").addEventListener("click", e => {
+    const del = e.target.dataset.del, up = e.target.dataset.up;
+    if (del !== undefined) { doc.fields.splice(+del, 1); render(); }
+    if (up !== undefined && +up > 0) { const f = doc.fields; [f[up - 1], f[up]] = [f[up], f[up - 1]]; render(); }
+  });
+  $("history").addEventListener("click", e => {
+    const ref = e.target.dataset.restore;
+    if (ref) { e.preventDefault(); load(ref); }
+  });
+
+  $("newType").onchange = () => { $("newOptions").hidden = $("newType").value !== "select"; };
+  $("addBtn").onclick = () => {
+    if (!doc) { status("saveStatus", "Load a file first.", "warn"); return; }
+    const key = $("newKey").value.trim().replace(/\s+/g, "_");
+    if (!key) return $("newKey").focus();
+    if (doc.fields.some(f => f.key === key)) { status("saveStatus", `A field named <code>${esc(key)}</code> already exists.`, "warn"); return; }
+    const type = $("newType").value;
+    const field = { key, label: $("newLabel").value.trim() || key, type,
+      value: type === "boolean" ? false : type === "number" ? 0 : type === "color" ? "#2f6fed" : "" };
+    if (type === "select") { field.options = $("newOptions").value.split(",").map(s => s.trim()).filter(Boolean); field.value = field.options[0] ?? ""; }
+    doc.fields.push(field);
+    $("newKey").value = $("newLabel").value = $("newOptions").value = "";
+    clearStatus("saveStatus"); render();
+  };
+
+  // token: memory by default, sessionStorage only if asked
+  try {
+    const saved = sessionStorage.getItem("gfe_token");
+    if (saved) { $("token").value = saved; $("remember").checked = true; }
+  } catch {}
+  const persistToken = () => { try {
+    if ($("remember").checked && $("token").value) sessionStorage.setItem("gfe_token", $("token").value);
+    else sessionStorage.removeItem("gfe_token");
+  } catch {} };
+  $("remember").onchange = persistToken; $("token").onchange = persistToken;
+  ["owner","repo","branch"].forEach(id => $(id).addEventListener("input", refresh));
+
+  window.addEventListener("beforeunload", e => { if (doc && serialize() !== original) { e.preventDefault(); e.returnValue = ""; } });
+
+  render();
+  load();
+})();
+</script>
+</body>
+</html>
