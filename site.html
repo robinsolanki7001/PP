@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loading…</title>
+<style>
+  :root {
+    --brand: #2f6fed;
+    --bg: #ffffff; --ink: #161b26; --muted: #5d6676; --card: #f5f7fa; --line: #e4e7ec;
+  }
+  [data-theme="dark"] { --bg: #0f131b; --ink: #eef1f6; --muted: #9aa4b5; --card: #181e29; --line: #263042; }
+  @media (prefers-color-scheme: dark) {
+    [data-theme="auto"] { --bg: #0f131b; --ink: #eef1f6; --muted: #9aa4b5; --card: #181e29; --line: #263042; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); transition: background .2s, color .2s; }
+  a { color: var(--brand); }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 0 24px; }
+
+  .notice { background: var(--brand); color: #fff; text-align: center; font-size: 14px; font-weight: 600; padding: 8px 16px; }
+
+  header.hero { padding: 96px 0 72px; border-bottom: 1px solid var(--line); position: relative; overflow: hidden; }
+  header.hero::before { content: ""; position: absolute; inset: -40% -10% auto auto; width: 520px; height: 520px; border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--brand) 28%, transparent), transparent 70%); pointer-events: none; }
+  .eyebrow { display: inline-block; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--brand); margin-bottom: 14px; }
+  h1 { font-size: clamp(40px, 7vw, 68px); line-height: 1.05; margin: 0 0 18px; letter-spacing: -.02em; }
+  .tagline { font-size: clamp(19px, 2.6vw, 24px); color: var(--muted); margin: 0; max-width: 34ch; }
+  .cta { display: inline-block; margin-top: 32px; background: var(--brand); color: #fff; text-decoration: none; font-weight: 600; padding: 12px 22px; border-radius: 999px; }
+  .cta:hover { filter: brightness(1.08); }
+
+  section { padding: 56px 0; border-bottom: 1px solid var(--line); }
+  section h2 { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 16px; }
+  .about { font-size: 20px; max-width: 60ch; white-space: pre-line; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .card .k { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .card .v { font-size: 18px; font-weight: 600; word-break: break-word; }
+  .swatch { display: inline-block; width: 18px; height: 18px; border-radius: 5px; vertical-align: -3px; margin-right: 8px; border: 1px solid var(--line); }
+
+  .countdown { font-variant-numeric: tabular-nums; }
+  footer { padding: 32px 0 48px; font-size: 14px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .state { padding: 120px 24px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body data-theme="light">
+<div id="app"><div class="state">Loading content…</div></div>
+
+<script>
+(() => {
+  const DATA_URL = "data/content.json";
+  // Fields that get a dedicated spot in the layout; any other custom field goes into "Details".
+  const SPECIAL = ["siteName", "tagline", "about", "contactEmail", "launchDate", "brandColor", "theme", "published"];
+
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const safeUrl = u => /^(https?:|mailto:)/i.test(String(u)) ? u : "#";
+
+  function toMap(json) {
+    const list = Array.isArray(json?.fields) ? json.fields
+      : Object.entries(json || {}).map(([key, value]) => ({ key, label: key, value }));
+    const map = {};
+    list.forEach(f => map[f.key] = f);
+    return { list, map };
+  }
+
+  function formatValue(f) {
+    const v = f.value;
+    switch (f.type) {
+      case "boolean": return v ? "Yes" : "No";
+      case "date": { const d = new Date(v + "T00:00:00"); return isNaN(d) ? esc(v) : d.toLocaleDateString(undefined, { dateStyle: "long" }); }
+      case "color": return `<span class="swatch" style="background:${esc(v)}"></span>${esc(v)}`;
+      case "url": return `<a href="${esc(safeUrl(v))}" target="_blank" rel="noopener">${esc(v)}</a>`;
+      case "email": return `<a href="mailto:${esc(v)}">${esc(v)}</a>`;
+      default: return esc(v);
+    }
+  }
+
+  function countdown(dateStr) {
+    const target = new Date(dateStr + "T00:00:00");
+    if (isNaN(target)) return "";
+    const days = Math.ceil((target - new Date()) / 86400000);
+    if (days > 1) return `${days} days to go`;
+    if (days === 1) return "Tomorrow";
+    if (days === 0) return "Today";
+    return "Launched";
+  }
+
+  function render({ list, map }) {
+    const val = k => map[k]?.value;
+    const name = val("siteName") || "Untitled site";
+
+    document.title = name;
+    document.body.dataset.theme = ["light", "dark", "auto"].includes(val("theme")) ? val("theme") : "light";
+    if (/^#[0-9a-f]{3,8}$/i.test(val("brandColor") || "")) document.documentElement.style.setProperty("--brand", val("brandColor"));
+
+    const extras = list.filter(f => !SPECIAL.includes(f.key) && f.value !== "" && f.value != null);
+    const launch = val("launchDate");
+    const email = val("contactEmail");
+
+    document.getElementById("app").innerHTML = `
+      ${val("published") === false ? `<div class="notice">Preview: this site is not published yet</div>` : ""}
+      <header class="hero"><div class="wrap">
+        ${launch ? `<span class="eyebrow countdown">${esc(countdown(launch))}</span>` : ""}
+        <h1>${esc(name)}</h1>
+        ${val("tagline") ? `<p class="tagline">${esc(val("tagline"))}</p>` : ""}
+        ${email ? `<a class="cta" href="mailto:${esc(email)}">Get in touch</a>` : ""}
+      </div></header>
+
+      ${val("about") ? `<section><div class="wrap"><h2>About</h2><p class="about">${esc(val("about"))}</p></div></section>` : ""}
+
+      ${(launch || email || extras.length) ? `
+      <section><div class="wrap"><h2>Details</h2><div class="grid">
+        ${launch ? `<div class="card"><div class="k">${esc(map.launchDate.label || "Launch date")}</div><div class="v">${formatValue({ ...map.launchDate, type: "date" })}</div></div>` : ""}
+        ${email ? `<div class="card"><div class="k">${esc(map.contactEmail.label || "Contact")}</div><div class="v">${formatValue({ ...map.contactEmail, type: "email" })}</div></div>` : ""}
+        ${extras.map(f => `<div class="card"><div class="k">${esc(f.label || f.key)}</div><div class="v">${formatValue(f)}</div></div>`).join("")}
+      </div></div></section>` : ""}
+
+      <footer class="wrap">
+        <span>© ${new Date().getFullYear()} ${esc(name)}</span>
+        <span>Content from <code>${DATA_URL}</code> · <a href="./">Edit</a></span>
+      </footer>`;
+  }
+
+  fetch(DATA_URL + "?t=" + Date.now(), { cache: "no-store" })
+    .then(r => { if (!r.ok) throw new Error(r.status + " " + r.statusText); return r.json(); })
+    .then(json => render(toMap(json)))
+    .catch(e => {
+      document.getElementById("app").innerHTML = `<div class="state">Could not load content (${esc(e.message)}).</div>`;
+    });
+})();
+</script>
+</body>
+</html>
