@@ -1,13 +1,58 @@
 {
   "title": "Site content",
   "fields": [
-    { "key": "siteName", "label": "Site name", "type": "text", "value": "PP Sample Site" },
-    { "key": "tagline", "label": "Tagline", "type": "text", "value": "Content stored in git, edited in the browser" },
-    { "key": "about", "label": "About", "type": "textarea", "value": "Every save in the editor is a commit to this repository." },
-    { "key": "contactEmail", "label": "Contact email", "type": "email", "value": "hello@example.com" },
-    { "key": "launchDate", "label": "Launch date", "type": "date", "value": "2027-01-01" },
-    { "key": "brandColor", "label": "Brand colour", "type": "color", "value": "#2f6fed" },
-    { "key": "theme", "label": "Theme", "type": "select", "options": ["light", "dark", "auto"], "value": "light" },
-    { "key": "published", "label": "Published", "type": "boolean", "value": true }
+    {
+      "key": "siteName",
+      "label": "Site name",
+      "type": "text",
+      "value": "PP Sample Site."
+    },
+    {
+      "key": "tagline",
+      "label": "Tagline",
+      "type": "text",
+      "value": "Content stored in git, edited in the browser"
+    },
+    {
+      "key": "about",
+      "label": "About",
+      "type": "textarea",
+      "value": "Every save in the editor is a commit to this repository."
+    },
+    {
+      "key": "contactEmail",
+      "label": "Contact email",
+      "type": "email",
+      "value": "hello@example.com"
+    },
+    {
+      "key": "launchDate",
+      "label": "Launch date",
+      "type": "date",
+      "value": "2027-01-01"
+    },
+    {
+      "key": "brandColor",
+      "label": "Brand colour",
+      "type": "color",
+      "value": "#2f6fed"
+    },
+    {
+      "key": "theme",
+      "label": "Theme",
+      "type": "select",
+      "options": [
+        "light",
+        "dark",
+        "auto"
+      ],
+      "value": "light"
+    },
+    {
+      "key": "published",
+      "label": "Published",
+      "type": "boolean",
+      "value": true
+    }
   ]
 }
